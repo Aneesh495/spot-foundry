@@ -20,6 +20,7 @@ INPUT_FIELDS = "clock sequence reference volume quote_rate bid ask top second ac
 TRACE_FIELDS = ("clock sequence action id side quantity price fee available_quote reserved_quote "
                 "available_base reserved_base venue_quote venue_base fee_quote capital_quote "
                 "reference quote_rate equity capacity reason").split()
+RULE_FIELDS = "mode initial tick lot minimum fee spread impact participation latency exposure drawdown turnover".split()
 DEFAULT_BINARY = ROOT / "target/release/spot-foundry"
 
 
@@ -163,7 +164,7 @@ def synthetic_events(seed, method, plan, profile, mode, count=336):
 
 
 def call_engine(binary, rules, inputs):
-    command = [str(binary.resolve()), "replay", *(str(value) for value in rules.values())]
+    command = [str(binary.resolve()), "replay", *(str(rules[name]) for name in RULE_FIELDS)]
     return subprocess.run(command, input=inputs, capture_output=True, check=False, timeout=30)
 
 
