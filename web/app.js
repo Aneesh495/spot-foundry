@@ -3,7 +3,7 @@
 const byId = id => document.getElementById(id);
 const dataset = JSON.parse(byId("data").textContent);
 const phase = {
-  overview: ["Liquidity drought", "Synthetic replay", "BTC / USDT · Hourly · Jan 1–14, 2025 UTC"],
+  overview: ["Liquidity drought", "Synthetic replay", "BTC / USDT · Hourly · Jan 1–15, 2025 UTC"],
   execution: ["Execution audit", "Paper ledger", "BTC / USDT · Synthetic replay"],
   research: ["Research evidence", "Historical holdout", "Binance Vision · BTC, ETH, SOL and XRP / USDT"]
 };
