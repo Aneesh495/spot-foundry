@@ -1,0 +1,18 @@
+name: Spot Foundry CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.88.0
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt
+      - run: make acceptance
+      - run: node --check web/app.js
