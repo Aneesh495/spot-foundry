@@ -1,0 +1,22 @@
+digraph Project {
+  graph [rankdir=TB, label="Spot Foundry", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Historical archive"];
+  n1 [label="Normalized bars"];
+  n2 [label="Synthetic regimes"];
+  n3 [label="Event engine"];
+  n4 [label="Paper ledger"];
+  n5 [label="Holdout inference"];
+  n6 [label="Offline terminal"];
+  n7 [label="Independent audit"];
+  n0 -> n1;
+  n1 -> n3;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+  n4 -> n6;
+  n4 -> n7 [style=dashed];
+  n1 -> n7 [style=dashed];
+  n5 -> n6;
+}

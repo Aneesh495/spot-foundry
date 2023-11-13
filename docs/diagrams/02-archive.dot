@@ -1,0 +1,17 @@
+digraph Project {
+  graph [rankdir=TB, label="Verified monthly acquisition", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Fixed pair and month"];
+  n1 [label="Provider checksum"];
+  n2 [label="Bounded ZIP"];
+  n3 [label="UTC unit and truncation checks"];
+  n4 [label="Immutable rows"];
+  n5 [label="Coverage report"];
+  n0 -> n1;
+  n0 -> n2;
+  n1 -> n3;
+  n2 -> n3;
+  n3 -> n4;
+  n3 -> n5;
+}

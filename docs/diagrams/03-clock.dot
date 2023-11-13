@@ -1,0 +1,16 @@
+digraph Project {
+  graph [rankdir=TB, label="Closed-bar timing", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Complete hour t"];
+  n1 [label="Target and reserve"];
+  n2 [label="Later observed hour"];
+  n3 [label="Eligible IOC fill"];
+  n4 [label="Gap or stale event"];
+  n5 [label="Cancel without execution"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n1 -> n4;
+  n4 -> n5;
+}

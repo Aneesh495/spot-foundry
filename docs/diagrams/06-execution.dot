@@ -1,0 +1,17 @@
+digraph Project {
+  graph [rankdir=TB, label="Price and capacity sources", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Historical close and volume"];
+  n1 [label="Directional spread and impact"];
+  n2 [label="Fractional participation"];
+  n3 [label="Synthetic bid and ask"];
+  n4 [label="Synthetic top and second quantities"];
+  n5 [label="Protected fill"];
+  n0 -> n1;
+  n0 -> n2;
+  n1 -> n5;
+  n2 -> n5;
+  n3 -> n5;
+  n4 -> n5;
+}

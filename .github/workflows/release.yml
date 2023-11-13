@@ -75,10 +75,16 @@ jobs:
             "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> var/publish/release-notes.md
           cd var/publish
           sha256sum spot-foundry* release-notes.md > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
-            --title "Spot Foundry $GITHUB_REF_NAME" --notes-file release-notes.md
-          gh release upload "$GITHUB_REF_NAME" spot-foundry* release-notes.md SHA256SUMS
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq '.assets[] | [.digest,.name] | @tsv' > hosted.tsv
+          if gh release view "$GITHUB_REF_NAME" --json isDraft > "$RUNNER_TEMP/existing-release.json" 2>/dev/null; then
+            jq -e '.isDraft == true' "$RUNNER_TEMP/existing-release.json"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+              --title "Spot Foundry $GITHUB_REF_NAME" --notes-file release-notes.md
+          fi
+          gh release upload "$GITHUB_REF_NAME" spot-foundry* release-notes.md SHA256SUMS --clobber
+          draft="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" | jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name == $tag and .draft).url')"
+          test -n "$draft"
+          gh api "$draft" --jq '.assets[] | [.digest,.name] | @tsv' > hosted.tsv
           sha256sum spot-foundry* release-notes.md SHA256SUMS | awk '{print "sha256:" $1 "\t" $2}' | sort > expected.tsv
           sort hosted.tsv | diff - expected.tsv
           gh release edit "$GITHUB_REF_NAME" --draft=false

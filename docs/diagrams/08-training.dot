@@ -1,0 +1,19 @@
+digraph Project {
+  graph [rankdir=TB, label="Purged research windows", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="2022–2024 training prefix"];
+  n1 [label="Past feature windows"];
+  n2 [label="24-hour forward labels"];
+  n3 [label="Three seeded fits per hypothesis"];
+  n4 [label="Four expanding validations"];
+  n5 [label="Freeze weights and sizing"];
+  n6 [label="2025 evaluation"];
+  n0 -> n1;
+  n0 -> n2;
+  n1 -> n3;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+  n5 -> n6;
+}
