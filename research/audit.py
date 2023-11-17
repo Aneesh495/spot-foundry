@@ -47,6 +47,7 @@ def audit_trace(inputs, trace, rule):
     order_serial = 0
     prior_equity = peak = rule["initial"]
     halted = False
+    terminal = False
     for clock, sources in groupby(reader, key=lambda event: event["clock"]):
         market, extra = None, 0
         for event in sources:
@@ -63,9 +64,18 @@ def audit_trace(inputs, trace, rule):
         gap = previous is not None and clock - previous != HOUR
         require(previous is None or clock > previous, "out-of-order inputs")
         previous = clock
-        trade_allowed = bool(market["active"] and not gap)
-        if market["active"]:
+        require(not terminal, "event after terminal delisting")
+        terminal = market["active"] == 2
+        trade_allowed = market["active"] == 1 and not gap
+        if terminal:
+            require(current_quote[0] > 0 and not any(market[key] for key in
+                    ("reference", "volume", "bid", "ask", "top", "second", "target")),
+                    "terminal marker has no preceding reference or carries a quote")
+            current_quote = 0, current_quote[1]
+        elif market["active"] == 1:
             current_quote = market["reference"], market["quote_rate"]
+        mark_reason = ("delisted" if terminal else "sequence_gap" if gap
+                       else "observed" if trade_allowed else "stale")
         reference, fx = current_quote
         prior_equity = (book["cash"] + book["cq"] +
                         (book["position"] + book["cb"]) * reference // QTY) * fx // RATE
@@ -90,6 +100,7 @@ def audit_trace(inputs, trace, rule):
                 require(price == expected_limit, "price protection mismatch")
                 quote_equity = (book["cash"] + book["cq"]
                                 + (book["position"] + book["cb"]) * reference // QTY)
+                require(halted or market["target"] >= 0, "unexpected order under inventory hold")
                 adjusted_target = 0 if halted else min(market["target"], rule["exposure"])
                 desired = quote_equity * adjusted_target * QTY // (reference * BPS)
                 turnover = quote_equity * rule["turnover"] * QTY // (reference * BPS)
@@ -163,7 +174,7 @@ def audit_trace(inputs, trace, rule):
                 else:
                     require(quantity == active_order["size"], "canceled order quantity differs")
                     require(reason in ("end_of_input", "drawdown")
-                            or reason == ("sequence_gap" if gap else "stale") and not trade_allowed,
+                            or reason == mark_reason and not trade_allowed,
                             "cancellation reason incompatible with input")
                 active_order = None
                 book["cash"] += book["cq"]
@@ -175,8 +186,7 @@ def audit_trace(inputs, trace, rule):
                         "drawdown trigger differs")
                 halted = True
             elif action == "mark":
-                expected_reason = "sequence_gap" if gap else "observed" if trade_allowed else "stale"
-                require(reason == expected_reason, "mark status disagrees with clock")
+                require(reason == mark_reason, "mark status disagrees with clock")
                 marks += 1
             else:
                 require(action == "duplicate" and reason == "ignored", "unknown trace action")

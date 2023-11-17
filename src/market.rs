@@ -12,6 +12,15 @@ pub enum Mode {
     Depth,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MarketState {
+    Stale,
+    Trading,
+    Delisted,
+}
+
+pub const HOLD_INVENTORY: Amount = -1;
+
 pub struct Rules {
     pub mode: Mode,
     pub initial: Amount,
@@ -112,7 +121,7 @@ pub struct MarketEvent {
     pub ask: Amount,
     pub top: Amount,
     pub second: Amount,
-    pub active: bool,
+    pub state: MarketState,
     pub target: Amount,
 }
 
@@ -127,15 +136,20 @@ impl FromStr for MarketEvent {
         let event = Self {
             clock: bounded(fields[0], HOUR.into(), 4_102_444_800)? as i64,
             sequence: bounded(fields[1], 0, 1_140_000)? as i64,
-            reference: bounded(fields[2], 1, 1_000_000_000_000)?,
+            reference: bounded(fields[2], 0, 1_000_000_000_000)?,
             volume: bounded(fields[3], 0, 1_000_000_000_000_000_000)?,
             quote_rate: bounded(fields[4], 100_000, 2_000_000)?,
             bid: bounded(fields[5], 0, 1_000_000_000_000)?,
             ask: bounded(fields[6], 0, 1_000_000_000_000)?,
             top: bounded(fields[7], 0, 1_000_000_000_000_000_000)?,
             second: bounded(fields[8], 0, 1_000_000_000_000_000_000)?,
-            active: bounded(fields[9], 0, 1)? == 1,
-            target: bounded(fields[10], 0, BPS)?,
+            state: match fields[9] {
+                "0" => MarketState::Stale,
+                "1" => MarketState::Trading,
+                "2" => MarketState::Delisted,
+                _ => return Err("unsupported market state"),
+            },
+            target: bounded(fields[10], HOLD_INVENTORY, BPS)?,
         };
         if event.clock != (event.sequence + 1) * HOUR {
             return Err("clock does not agree with sequence");
@@ -146,6 +160,22 @@ impl FromStr for MarketEvent {
 
 impl MarketEvent {
     pub fn validate_mode(self, rules: &Rules) -> Result<(), &'static str> {
+        if self.state == MarketState::Delisted {
+            if self.reference == 0
+                && self.volume == 0
+                && self.bid == 0
+                && self.ask == 0
+                && self.top == 0
+                && self.second == 0
+                && self.target == 0
+            {
+                return Ok(());
+            }
+            return Err("delisting marker must have no price, liquidity or target");
+        }
+        if self.reference == 0 {
+            return Err("nonterminal market event has no reference");
+        }
         match rules.mode {
             Mode::Conservative
                 if self.bid == 0 && self.ask == 0 && self.top == 0 && self.second == 0 =>
