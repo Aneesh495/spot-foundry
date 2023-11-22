@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "pair": "ALPACAUSDT",
+  "notice": "https://www.binance.com/en/support/announcement/detail/0274f9d47da1437990bc13eb17b0ec99",
+  "start": "2025-04-21T00:00:00+00:00",
+  "exit_after": "2025-04-25T00:00:00+00:00",
+  "cutoff": "2025-05-02T03:00:00+00:00",
+  "initial_target_bps": 2500,
+  "assumed_tick_micros": 100,
+  "assumed_lot_atoms": 10000000,
+  "assumed_minimum_quote_micros": 10000000,
+  "archives": {
+    "2025-04-01": "0799b55aa15d6d9a69341bad279e5de91c4a9ad0c5db357d840aca99b6483a64",
+    "2025-05-01": "333568305ca33e51b5a827bfef7fa549ffe06c712b01659b74faab55dc0d8928"
+  }
+}
