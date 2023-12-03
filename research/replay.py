@@ -17,6 +17,8 @@ QTY = 100_000_000
 BPS = 10_000
 RATE = 1_000_000
 INPUT_FIELDS = "clock sequence reference volume quote_rate bid ask top second active target".split()
+OBSERVED_FIELDS = ("clock sequence reference volume quote_rate bid ask bid_size ask_size active target "
+                   "bid_next ask_next bid_next_size ask_next_size").split()
 TRACE_FIELDS = ("clock sequence action id side quantity price fee available_quote reserved_quote "
                 "available_base reserved_base venue_quote venue_base fee_quote capital_quote "
                 "reference quote_rate equity capacity reason").split()
@@ -90,10 +92,10 @@ def run_rules(plan, pair, mode, profile):
     }
 
 
-def input_csv(rows):
+def input_csv(rows, fields=INPUT_FIELDS):
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\n")
-    writer.writerow(INPUT_FIELDS)
+    writer.writerow(fields)
     writer.writerows(rows)
     return stream.getvalue().encode("ascii")
 
