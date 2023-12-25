@@ -4,9 +4,12 @@
   stressed fees, playback controls, and a paper ledger.
 - Native replay binaries, independently verified synthetic evidence per
   platform, and Chrome desktop and mobile checks in the Linux bundle.
-- Reproducible four-pair historical campaign. The frozen profitability
-  criterion failed. Historical execution uses hourly trade-price proxies.
-  Order-book and maker queue reconstruction and expanded venue risk remain open.
+- Preview 2 adds trade-to-bar reconciliation, a sequence-checked historical
+  depth pilot, and terminal delisting replay outside the frozen campaign.
+- The dashboard can load verified full-year curves and a seven-day audit
+  extract for a historical strategy and its comparator.
+- The original four-pair profitability criterion failed. Historical maker
+  queues, broad observed-depth validation and cross-venue frictions remain open.
 - The asset bundles contain synthetic data. Obtain historical inputs locally
   under the Binance Vision dataset terms.
 

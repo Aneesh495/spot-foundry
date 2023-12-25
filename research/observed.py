@@ -18,8 +18,7 @@ from trade_audit import fixed
 
 PAIR = "BTCUSDT"
 START = 1_793_491_200
-PART = "binance_spot/2026-11-01/00/BTCUSDT_orderbook.parquet"
-SOURCE = "https://api.cryptohftdata.com/v1/download?file=" + PART
+SOURCE = "https://api.cryptohftdata.com/v1/download?file=binance_spot/2026-11-01/"
 TERMS = "https://www.cryptohftdata.com/terms"
 SOURCE_LIMIT = 32_000_000
 ROW_LIMIT = 800_000
@@ -154,12 +153,12 @@ class Book:
         return bid, ask
 
 
-def sample_events(messages, counts):
+def sample_events(messages, counts, start):
     book = Book()
     next_message = next(messages, None)
-    previous_receipt = START * CLOCK_NS - 1
+    previous_receipt = start * CLOCK_NS - 1
     skews = []
-    for clock in range(START + 1, START + HOUR + 1):
+    for clock in range(start + 1, start + HOUR + 1):
         while next_message is not None and next_message.receipt <= clock * CLOCK_NS:
             require(next_message.receipt >= previous_receipt, "nonmonotonic capture receive time")
             previous_receipt = next_message.receipt
@@ -167,8 +166,8 @@ def sample_events(messages, counts):
             book.apply(next_message)
             next_message = next(messages, None)
         sample = book.sample(clock)
-        slot = (clock - START - 1) % 900
-        target = 7_000 if slot < 420 and clock < START + HOUR - 60 else 0
+        slot = (clock - start - 1) % 900
+        target = 7_000 if slot < 420 and clock < start + HOUR - 60 else 0
         if sample:
             (bid, bid_size, bid_next, bid_next_size), (ask, ask_size, ask_next, ask_next_size) = sample
             yield (clock, clock - 1, (bid + ask) // 2, 0, RATE, bid, ask, bid_size, ask_size, 1,
@@ -180,9 +179,9 @@ def sample_events(messages, counts):
                   max_receipt_minus_exchange_ms=max(skews))
 
 
-def run(path, directory, binary, duckdb, verify):
+def run(path, directory, binary, duckdb, verify, hour):
     identity = file_digest(path)
-    source = {"url": SOURCE, "terms": TERMS, "sha256": identity, "bytes": path.stat().st_size}
+    source = {"url": f"{SOURCE}{hour:02d}/{PAIR}_orderbook.parquet", "terms": TERMS, "sha256": identity, "bytes": path.stat().st_size}
     plan = read_plan()
     rules = run_rules(plan, PAIR, "observed", "normal")
     rules["participation"] = 50
@@ -190,7 +189,7 @@ def run(path, directory, binary, duckdb, verify):
     spec = {"dataset": "historical-depth-pilot", "method": "fixed-schedule", "pair": PAIR,
             "rules": rules, "source": source}
     counts = {}
-    inputs = input_csv(sample_events(load_messages(path, duckdb), counts), OBSERVED_FIELDS)
+    inputs = input_csv(sample_events(load_messages(path, duckdb), counts, START + hour * HOUR), OBSERVED_FIELDS)
     require(counts.get("snapshots", 0) > 0 and counts.get("usable_samples", 0) >= 1_000,
             "source did not yield sufficient sequence-verified depth")
     if not verify:
@@ -216,6 +215,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "var/observed")
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     parser.add_argument("--duckdb", default="duckdb")
+    parser.add_argument("--hour", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
-    run(args.parquet, args.output, args.binary, args.duckdb, args.verify)
+    run(args.parquet, args.output, args.binary, args.duckdb, args.verify, args.hour)

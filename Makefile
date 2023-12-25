@@ -7,6 +7,7 @@ HOLDOUT ?= var/holdout
 DEMO ?= var/demo
 BUNDLE ?= $(DEMO)
 REPORT ?=
+REVIEW_FILE ?=
 REPEATS ?= 3
 BROWSER_SHOT ?= var/replay.png
 CARGO ?= cargo
@@ -49,7 +50,7 @@ acceptance: test demo
 
 browser:
 	@mkdir -p "$$(dirname "$(BROWSER_SHOT)")"
-	node tests/browser.cjs "$(DEMO)/spot-foundry.html" "$(BROWSER_SHOT)" $(REPORT)
+	node tests/browser.cjs "$(DEMO)/spot-foundry.html" "$(BROWSER_SHOT)" "$(REPORT)" "$(REVIEW_FILE)"
 
 ingest:
 	$(PYTHON) research/ingest.py --output "$(MARKET)" --cache "$(ARCHIVE)"
@@ -83,6 +84,7 @@ DELISTING_ARCHIVES ?= var/delisting-archives
 DELISTING ?= var/delisting
 OBSERVED ?= var/observed
 BOOK ?= var/book/BTCUSDT-2026-11-01T00.parquet
+BOOK_HOUR ?= 0
 
 .PHONY: trade-audit verify-trade-audit replay-delisting verify-delisting replay-observed verify-observed
 
@@ -99,10 +101,10 @@ verify-delisting: build
 	$(PYTHON) research/delisting.py --verify --cache "$(DELISTING_ARCHIVES)" --output "$(DELISTING)"
 
 replay-observed: build
-	$(PYTHON) research/observed.py --parquet "$(BOOK)" --output "$(OBSERVED)"
+	$(PYTHON) research/observed.py --parquet "$(BOOK)" --output "$(OBSERVED)" --hour "$(BOOK_HOUR)"
 
 verify-observed: build
-	$(PYTHON) research/observed.py --verify --parquet "$(BOOK)" --output "$(OBSERVED)"
+	$(PYTHON) research/observed.py --verify --parquet "$(BOOK)" --output "$(OBSERVED)" --hour "$(BOOK_HOUR)"
 
 REVIEW ?= var/holdout-review.json
 COMPARISON ?= continuation-137
