@@ -104,7 +104,7 @@
       "implementation": "research/delisting.py",
       "test": "make verify-delisting",
       "raw": "var/delisting/result.json",
-      "observed": "ALPACA/USDT cutoff canceled eligible in-flight orders and marks residual holdings at zero venue value"
+      "observed": "Real cutoff marked residual holdings at zero venue value. Regression test checked terminal cancellation and reserve release."
     },
     {
       "name": "Local historical run review",
@@ -113,6 +113,14 @@
       "test": "make export-review and make browser with REVIEW_FILE",
       "raw": "var/holdout-review.json",
       "observed": "40 source traces verified for a five-profile portfolio comparison and sleeve ledger"
+    },
+    {
+      "name": "Sequence-verified historical depth pilot",
+      "status": "passed",
+      "implementation": "research/observed.py and src/market.rs",
+      "test": "make verify-observed, hours 00 through 02",
+      "raw": "var/observed*/observed.json",
+      "observed": "Three BTC/USDT hours, 107323 updates, 10800 valid observation seconds and 177 audited simulated fills"
     }
   ]
 }

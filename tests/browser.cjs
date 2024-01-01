@@ -23,7 +23,7 @@ async function run() {
     await page.goto(pathToFileURL(path.resolve(input)).href);
     assert.equal(await page.title(),"Spot Foundry | Research terminal");
     await waitFor(page,"#metrics","Strategy return");
-    const canvasPainted = await page.locator("canvas").evaluate(canvas => {
+    const canvasPainted = await page.locator("#equity").evaluate(canvas => {
       const ctx = canvas.getContext("2d");
       return ctx.getImageData(0,0,canvas.width,canvas.height).data.some((value,i) => i % 4 === 3 && value > 0);
     });

@@ -89,7 +89,7 @@ function chart() {
   drawEquity(byId("equity"),series(),Number(slider.value),dataset.schedule);
 }
 
-function drawEquity(canvas, groups, cursor, schedule = []) {
+function drawEquity(canvas, groups, cursor, schedule = [], dateForTick = position) {
   const size = canvas.getBoundingClientRect();
   if (size.width < 40 || size.height < 40) return;
   const device = window.devicePixelRatio || 1;
@@ -129,7 +129,7 @@ function drawEquity(canvas, groups, cursor, schedule = []) {
     const stamp = from + (to-from)*i/intervals;
     ctx.textAlign = i === 0 ? "left" : i === intervals ? "right" : "center";
     ctx.fillStyle = "#859388";
-    ctx.fillText(position(stamp),x(stamp),bottom+14);
+    ctx.fillText(dateForTick(stamp),x(stamp),bottom+14);
   }
   const gradient = ctx.createLinearGradient(0,top,0,bottom);
   gradient.addColorStop(0,"#c4fa8429");
@@ -303,7 +303,7 @@ function reviewChart() {
   drawEquity(byId("review-equity"),[
     ["Strategy",colors.strategy,strategy.daily,[]],
     ["Passive comparator",colors.matched,passive.daily,[]]
-  ],strategy.daily.length-1);
+  ],strategy.daily.length-1,[],boundary => position(boundary-1));
 }
 
 function renderReview() {

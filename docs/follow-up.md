@@ -29,6 +29,8 @@ snapshot. Book observations only use messages received by the sampled clock.
 The diagnostic sets explicit expiry, fixed allocation changes, one-second
 order latency, and a 0.5% displayed-depth haircut. The verifier independently
 checks both tiers per side and replays the resulting orders byte for byte.
+The three audited hours yielded 10,800 usable seconds, 107,323 applied
+updates and 177 simulated fills, with 57 partially filled orders.
 
 Download one hour at a time. DuckDB 1.5.5 was used to read the Parquet input.
 The source archive is for personal or internal use. Keep the downloaded and
