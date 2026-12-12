@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import ssl
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -22,6 +23,17 @@ SOURCE = "https://data.binance.vision/data/spot/monthly/klines"
 TERMS = "https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md"
 OUTPUT_HEADER = ("clock", "sequence", "open", "high", "low", "close", "volume", "trades")
 HOUR = 3600
+
+
+def trust_store():
+    system_bundle = Path("/etc/ssl/cert.pem")
+    cafile = None
+    if ssl.get_default_verify_paths().cafile is None and system_bundle.is_file():
+        cafile = str(system_bundle)
+    return ssl.create_default_context(cafile=cafile)
+
+
+TLS_CONTEXT = trust_store()
 
 
 def stable_json(value):
@@ -54,7 +66,7 @@ def fetch(url, limit):
     for attempt in range(3):
         try:
             request = Request(url, headers={"User-Agent": "SpotFoundryArchiveResearch/0.1"})
-            with urlopen(request, timeout=15) as response:
+            with urlopen(request, timeout=15, context=TLS_CONTEXT) as response:
                 if response.geturl() != url:
                     raise ValueError(f"unexpected archive redirect: {response.geturl()}")
                 payload = response.read(limit + 1)
