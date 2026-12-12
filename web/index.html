@@ -26,8 +26,8 @@
       <div class="context" id="context">BTC / USDT <span>·</span> Hourly <span>·</span> Jan 1–14, 2025 UTC</div>
     </div>
     <div class="settings" id="settings">
-      <label>Execution model<select id="mode"><option value="depth">Synthetic depth</option><option value="conservative">Conservative spread</option></select></label>
-      <label>Fee profile<select id="profile"><option value="normal">Normal fees</option><option value="fees">Stressed fees</option></select></label>
+      <label>Execution model<select id="mode" aria-label="Execution model"><option value="depth">Synthetic depth</option><option value="conservative">Conservative spread</option></select></label>
+      <label>Fee profile<select id="profile" aria-label="Fee profile"><option value="normal">Normal fees</option><option value="fees">Stressed fees</option></select></label>
     </div>
   </div>
   <section id="overview" data-view aria-label="Replay overview">
@@ -57,8 +57,8 @@
   <section id="execution" data-view aria-label="Execution audit" hidden>
     <div class="panel log-panel">
       <div class="section-head"><div><h2>Paper ledger</h2><p>Simulated order lifecycle and balances after each event</p></div><div class="settings">
-        <label>Run<select id="audit-run"><option value="strategy">Strategy</option><option value="matched">Matched passive</option></select></label>
-        <label>Event<select id="audit-filter"><option value="all">All events</option><option value="fill">Fills</option><option value="submit">Submissions</option><option value="cancel">Cancellations</option><option value="close">Order closes</option><option value="mark">Stale and gap marks</option></select></label>
+        <label>Run<select id="audit-run" aria-label="Run"><option value="strategy">Strategy</option><option value="matched">Matched passive</option></select></label>
+        <label>Event<select id="audit-filter" aria-label="Event"><option value="all">All events</option><option value="fill">Fills</option><option value="submit">Submissions</option><option value="cancel">Cancellations</option><option value="close">Order closes</option><option value="mark">Stale and gap marks</option></select></label>
       </div></div>
       <div class="scroll"><table id="audit"><thead><tr><th>Time (UTC)</th><th>Event</th><th>Order</th><th>Side</th><th>Base quantity</th><th>Price (USDT)</th><th>Fee (USDT)</th><th>Free USDT</th><th>Held USDT</th><th>Free base</th><th>Held base</th><th>Reason</th></tr></thead><tbody></tbody></table></div>
       <div class="pagination"><button type="button" id="previous">Previous</button><output id="page-status"></output><button type="button" id="next">Next</button></div>

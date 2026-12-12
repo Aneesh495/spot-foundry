@@ -43,7 +43,8 @@ bench: build
 verify: build
 	$(PYTHON) research/verify.py "$(BUNDLE)" --same-source
 
-acceptance: test demo verify
+acceptance: test demo
+	$(PYTHON) research/verify.py "$(DEMO)" --same-source
 	$(PYTHON) research/negative.py "$(DEMO)" --output "$$(dirname "$(DEMO)")/negative-results.json"
 
 browser:
