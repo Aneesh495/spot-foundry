@@ -206,7 +206,7 @@ def summarize(contents, initial, keep_hourly=False):
             drawdown = (highest - equity) * BPS // highest
             lowest = max(lowest, drawdown)
             final = (clock, equity, row[10] + row[11])
-            point = (clock, equity, drawdown, exposure)
+            point = [clock, equity, drawdown, exposure]
             daily[(clock - 1) // 86400] = point
             if keep_hourly:
                 sample.append(point)
