@@ -1,0 +1,9 @@
+[package]
+name = "spot-foundry"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Deterministic simulation-only spot execution and research"
+
+[profile.release]
+overflow-checks = true
