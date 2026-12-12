@@ -1,0 +1,16 @@
+digraph Project {
+  graph [rankdir=TB, label="Risk and stale quotes", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Last observed valuation"];
+  n1 [label="Update peak"];
+  n2 [label="Drawdown trigger"];
+  n3 [label="Cancel pending order"];
+  n4 [label="Latch to zero target"];
+  n5 [label="Submit protected exit after fresh data"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+}

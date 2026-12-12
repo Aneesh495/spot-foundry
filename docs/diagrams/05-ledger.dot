@@ -1,0 +1,21 @@
+digraph Project {
+  graph [rankdir=TB, label="Per-asset reconciliation", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Quote funding"];
+  n1 [label="Free quote"];
+  n2 [label="Reserved quote"];
+  n3 [label="Venue quote"];
+  n4 [label="Quote fees"];
+  n5 [label="Venue base"];
+  n6 [label="Free base"];
+  n7 [label="Reserved base"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n2 -> n4;
+  n5 -> n6;
+  n6 -> n7;
+  n7 -> n5;
+  n3 -> n1;
+}

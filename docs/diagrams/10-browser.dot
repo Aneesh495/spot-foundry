@@ -1,0 +1,13 @@
+digraph Project {
+  graph [rankdir=TB, label="Offline research terminal", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Verified synthetic bundle"];
+  n1 [label="Equity and scenario schedule"];
+  n2 [label="Paper audit with trace identity"];
+  n3 [label="Local holdout report"];
+  n4 [label="Historical comparison table"];
+  n0 -> n1;
+  n0 -> n2;
+  n3 -> n4;
+}

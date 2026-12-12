@@ -1,0 +1,17 @@
+digraph Project {
+  graph [rankdir=TB, label="Evidence verification", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="File manifest"];
+  n1 [label="Trusted inputs and rules"];
+  n2 [label="Independent market and ledger audit"];
+  n3 [label="Exact Rust replay"];
+  n4 [label="Summary and digest checks"];
+  n5 [label="Versioned evidence"];
+  n0 -> n2;
+  n1 -> n2;
+  n1 -> n3;
+  n2 -> n4;
+  n3 -> n4;
+  n4 -> n5;
+}

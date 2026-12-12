@@ -1,0 +1,19 @@
+digraph Project {
+  graph [rankdir=TB, label="Order lifecycle", labelloc=t, fontsize=16, fontname="Helvetica", bgcolor=white, pad=0.18];
+  node [shape=box, style="rounded,filled", color="#355761", fillcolor="#eef5f3", fontname="Helvetica", margin="0.18,0.10"];
+  edge [color="#598878", arrowsize=0.72];
+  n0 [label="Target sizing"];
+  n1 [label="Asset reserve"];
+  n2 [label="In flight"];
+  n3 [label="Top and second tier"];
+  n4 [label="Release unused reserve"];
+  n5 [label="Terminal close"];
+  n6 [label="Gap or risk cancel"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+  n2 -> n6;
+  n6 -> n4;
+}
