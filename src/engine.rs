@@ -1,5 +1,5 @@
 use crate::ledger::{ceil_div, fee, notional, Amount, Ledger, Side, BPS, QTY, RATE};
-use crate::market::{MarketEvent, Rules, HOUR, TRACE_HEADER};
+use crate::market::{MarketEvent, MarketState, Rules, HOLD_INVENTORY, HOUR, TRACE_HEADER};
 use std::io::{self, Write};
 
 const PROTECTION: Amount = 500;
@@ -200,6 +200,9 @@ impl<'a, T: Write> Engine<'a, T> {
         if self.pending.is_some() {
             return Ok(());
         }
+        if event.target == HOLD_INVENTORY && !self.halted {
+            return Ok(());
+        }
         let reference = self.mark.0;
         let equity = self.ledger.valuation(reference);
         let target = if self.halted {
@@ -278,6 +281,9 @@ impl<'a, T: Write> Engine<'a, T> {
             if event == previous {
                 return self.write(event, Record::observation("duplicate", "ignored"));
             }
+            if previous.state == MarketState::Delisted {
+                return Err(failure("event after terminal delisting"));
+            }
             if event.clock <= previous.clock {
                 return Err(failure(
                     "conflicting duplicate or out-of-order market event",
@@ -288,10 +294,18 @@ impl<'a, T: Write> Engine<'a, T> {
             false
         };
         self.last = Some(event);
-        if event.active {
+        if event.state == MarketState::Delisted {
+            if self.mark.0 == 0 {
+                return Err(failure("terminal delisting has no preceding reference"));
+            }
+            self.mark.0 = 0;
+            self.cancel(event, "delisted")?;
+            return self.write(event, Record::observation("mark", "delisted"));
+        }
+        if event.state == MarketState::Trading {
             self.mark = (event.reference, event.quote_rate);
         }
-        if gap || !event.active {
+        if gap || event.state == MarketState::Stale {
             let reason = if gap { "sequence_gap" } else { "stale" };
             self.cancel(event, reason)?;
             self.refresh_risk(event)?;
