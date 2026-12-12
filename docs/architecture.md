@@ -6,7 +6,9 @@ The Rust engine reads hourly events and allocation targets and emits an
 append-only paper journal. Python handles verified acquisition, causal
 features, fit and inference. The browser reads verified synthetic output
 and can display a local historical rollup. The three trust boundaries are
-historical archives, generated fixtures, and simulated balances.
+historical archives, generated fixtures, and simulated balances. The observed
+depth adapter can separately reconstruct checkpointed real depth and keep
+native market sequence continuity distinct from the simulator clock.
 
 An order reserves quote for a buy or base for a sell. One protected order
 can remain in flight for the configured latency. At arrival the simulator
