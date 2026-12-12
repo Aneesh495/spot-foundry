@@ -100,22 +100,25 @@ def scaled(value, scale, exact=True):
     return integer
 
 
-def load_archive(cache, pair, month):
+def load_archive(cache, pair, month, pinned=None, offline=False):
     name = f"{pair}-1h-{month:%Y-%m}"
     url = f"{SOURCE}/{pair}/1h/{name}.zip"
     path = cache / f"{name}.zip"
     if path.exists() and path.stat().st_size > 160_000:
         raise ValueError(f"{name}: oversized cache entry")
-    checksum = fetch(url + ".CHECKSUM", 512).decode("ascii").split()
-    if (len(checksum) != 2 or checksum[1].lstrip("*") != f"{name}.zip"
-            or len(checksum[0]) != 64):
-        raise ValueError(f"{name}: invalid provider checksum record")
+    if offline and not pinned:
+        raise ValueError("offline verification needs a pinned checksum")
+    checksum = [pinned, path.name] if offline else fetch(url + ".CHECKSUM", 512).decode("ascii").split()
+    if (len(checksum) != 2 or checksum[1].lstrip("*") != path.name
+            or len(checksum[0]) != 64 or (pinned and pinned != checksum[0])):
+        raise ValueError(f"{name}: checksum record does not match the archive pin")
     data = path.read_bytes() if path.exists() else b""
-    if digest(data) != checksum[0]:
+    if digest(data) != checksum[0] and not offline:
         data = fetch(url, 160_000)
     if digest(data) != checksum[0]:
         raise ValueError(f"{name}: provider checksum mismatch")
-    atomic_write(path, data)
+    if not offline:
+        atomic_write(path, data)
     unit = 1_000_000 if month.year >= 2025 else 1_000
     start = calendar.timegm(month.timetuple())
     expected = calendar.monthrange(month.year, month.month)[1] * 24
