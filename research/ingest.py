@@ -108,7 +108,8 @@ def load_archive(cache, pair, month):
     start = calendar.timegm(month.timetuple())
     expected = calendar.monthrange(month.year, month.month)[1] * 24
     end = start + expected * HOUR
-    rows = []
+    rows, truncated = [], []
+    previous_clock = start
     with ZipFile(io.BytesIO(data)) as archive:
         if archive.namelist() != [f"{name}.csv"]:
             raise ValueError(f"{name}: unexpected archive members")
@@ -119,12 +120,16 @@ def load_archive(cache, pair, month):
                 if len(line) != 12:
                     raise ValueError(f"{name}: expected twelve archive fields")
                 raw_open, raw_close = int(line[0]), int(line[6])
-                if raw_open % (HOUR * unit) or raw_close != raw_open + HOUR * unit - 1:
+                if raw_open % (HOUR * unit) or not raw_open <= raw_close < raw_open + HOUR * unit:
                     raise ValueError(f"{name}: bad time unit or interval")
                 sequence = raw_open // unit // HOUR
                 clock = (sequence + 1) * HOUR
-                if clock <= start or clock > end or (rows and clock <= rows[-1][0]):
+                if clock <= previous_clock or clock > end:
                     raise ValueError(f"{name}: timestamp out of order or month")
+                previous_clock = clock
+                if raw_close != raw_open + HOUR * unit - 1:
+                    truncated.append({"clock": clock, "raw_close": raw_close, "trades": int(line[8])})
+                    continue
                 o, h, low, c = (scaled(field, 1_000_000, False) for field in line[1:5])
                 volume, trades = scaled(line[5], 100_000_000), int(line[8])
                 if not (0 < low <= min(o, c) <= max(o, c) <= h and trades >= 0):
@@ -136,6 +141,7 @@ def load_archive(cache, pair, month):
         "pair": pair, "month": month.isoformat()[:7], "url": url, "bytes": len(data),
         "sha256": checksum[0], "source_time_unit": "us" if unit == 1_000_000 else "ms",
         "expected": expected, "observed": len(rows), "missing_close_utc_seconds": uncovered,
+        "truncated_source_intervals": truncated,
         "zero_activity": sum(row[6] == 0 or row[7] == 0 for row in rows),
     }
     return rows, report
