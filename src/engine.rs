@@ -1,5 +1,5 @@
 use crate::ledger::{ceil_div, fee, notional, Amount, Ledger, Side, BPS, QTY, RATE};
-use crate::market::{MarketEvent, MarketState, Rules, HOLD_INVENTORY, HOUR, TRACE_HEADER};
+use crate::market::{MarketEvent, MarketState, Rules, HOLD_INVENTORY, TRACE_HEADER};
 use std::io::{self, Write};
 
 const PROTECTION: Amount = 500;
@@ -250,7 +250,7 @@ impl<'a, T: Write> Engine<'a, T> {
             side,
             quantity,
             limit,
-            ready_at: event.clock + self.rules.latency * HOUR,
+            ready_at: event.clock + self.rules.latency * self.rules.interval(),
         };
         self.next_id += 1;
         self.pending = Some(order);
@@ -289,7 +289,7 @@ impl<'a, T: Write> Engine<'a, T> {
                     "conflicting duplicate or out-of-order market event",
                 ));
             }
-            event.clock - previous.clock != HOUR
+            event.clock - previous.clock != self.rules.interval()
         } else {
             false
         };

@@ -1,15 +1,16 @@
 use crate::ledger::{ceil_div, Amount, Side, BPS};
-use std::str::FromStr;
 
 pub const HOUR: i64 = 3600;
-pub const INPUT_HEADER: &str =
+const INPUT_HEADER: &str =
     "clock,sequence,reference,volume,quote_rate,bid,ask,top,second,active,target";
+const OBSERVED_HEADER: &str = "clock,sequence,reference,volume,quote_rate,bid,ask,bid_size,ask_size,active,target,bid_next,ask_next,bid_next_size,ask_next_size";
 pub const TRACE_HEADER: &str = "clock,sequence,action,id,side,quantity,price,fee,available_quote,reserved_quote,available_base,reserved_base,venue_quote,venue_base,fee_quote,capital_quote,reference,quote_rate,equity,capacity,reason";
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub enum Mode {
     Conservative,
     Depth,
+    Observed,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +55,7 @@ impl Rules {
             mode: match values[0].as_str() {
                 "conservative" => Mode::Conservative,
                 "depth" => Mode::Depth,
+                "observed" => Mode::Observed,
                 _ => return Err("invalid execution mode"),
             },
             initial: bounded(&values[1], 1, 1_000_000_000_000_000)?,
@@ -71,6 +73,22 @@ impl Rules {
         })
     }
 
+    pub fn interval(&self) -> i64 {
+        if self.mode == Mode::Observed {
+            1
+        } else {
+            HOUR
+        }
+    }
+
+    pub fn input_header(&self) -> &'static str {
+        if self.mode == Mode::Observed {
+            OBSERVED_HEADER
+        } else {
+            INPUT_HEADER
+        }
+    }
+
     pub fn round(&self, price: Amount, side: Side) -> Amount {
         self.tick
             * match side {
@@ -81,6 +99,16 @@ impl Rules {
 
     pub fn level(&self, event: &MarketEvent, side: Side, second: bool) -> (Amount, Amount) {
         match self.mode {
+            Mode::Observed => {
+                let (price, displayed) = match (side, second) {
+                    (Side::Buy, false) => (event.ask, event.second),
+                    (Side::Sell, false) => (event.bid, event.top),
+                    (Side::Buy, true) => (event.ask_next, event.ask_next_size),
+                    (Side::Sell, true) => (event.bid_next, event.bid_next_size),
+                };
+                let lots = displayed * self.participation / (BPS * self.lot);
+                (price, lots * self.lot)
+            }
             Mode::Depth => {
                 let best = match side {
                     Side::Buy => event.ask,
@@ -123,19 +151,29 @@ pub struct MarketEvent {
     pub second: Amount,
     pub state: MarketState,
     pub target: Amount,
+    ask_next: Amount,
+    bid_next: Amount,
+    ask_next_size: Amount,
+    bid_next_size: Amount,
 }
 
-impl FromStr for MarketEvent {
-    type Err = &'static str;
-
-    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+impl MarketEvent {
+    pub fn parse(raw: &str, rules: &Rules) -> Result<Self, &'static str> {
         let fields: Vec<_> = raw.split(',').collect();
-        if fields.len() != 11 {
-            return Err("expected eleven comma-separated fields");
+        let observed = rules.mode == Mode::Observed;
+        if fields.len() != if observed { 15 } else { 11 } {
+            return Err("unexpected number of market fields");
         }
+        let depth = |index, bound| -> Result<Amount, &'static str> {
+            if observed {
+                bounded(fields[index], 0, bound)
+            } else {
+                Ok(0)
+            }
+        };
         let event = Self {
             clock: bounded(fields[0], HOUR.into(), 4_102_444_800)? as i64,
-            sequence: bounded(fields[1], 0, 1_140_000)? as i64,
+            sequence: bounded(fields[1], 0, 4_102_444_799)? as i64,
             reference: bounded(fields[2], 0, 1_000_000_000_000)?,
             volume: bounded(fields[3], 0, 1_000_000_000_000_000_000)?,
             quote_rate: bounded(fields[4], 100_000, 2_000_000)?,
@@ -150,33 +188,70 @@ impl FromStr for MarketEvent {
                 _ => return Err("unsupported market state"),
             },
             target: bounded(fields[10], HOLD_INVENTORY, BPS)?,
+            bid_next: depth(11, 1_000_000_000_000)?,
+            ask_next: depth(12, 1_000_000_000_000)?,
+            bid_next_size: depth(13, 1_000_000_000_000_000_000)?,
+            ask_next_size: depth(14, 1_000_000_000_000_000_000)?,
         };
-        if event.clock != (event.sequence + 1) * HOUR {
+        if event.clock != (event.sequence + 1) * rules.interval() {
             return Err("clock does not agree with sequence");
         }
         Ok(event)
     }
-}
 
-impl MarketEvent {
+    fn without_quote(self) -> bool {
+        self.reference == 0
+            && self.volume == 0
+            && self.bid == 0
+            && self.ask == 0
+            && self.top == 0
+            && self.second == 0
+            && self.bid_next == 0
+            && self.ask_next == 0
+            && self.bid_next_size == 0
+            && self.ask_next_size == 0
+    }
+
     pub fn validate_mode(self, rules: &Rules) -> Result<(), &'static str> {
         if self.state == MarketState::Delisted {
-            if self.reference == 0
-                && self.volume == 0
-                && self.bid == 0
-                && self.ask == 0
-                && self.top == 0
-                && self.second == 0
-                && self.target == 0
-            {
-                return Ok(());
-            }
-            return Err("delisting marker must have no price, liquidity or target");
+            return if self.without_quote() && self.target == 0 {
+                Ok(())
+            } else {
+                Err("delisting marker must have no price, liquidity or target")
+            };
+        }
+        if rules.mode == Mode::Observed && self.state == MarketState::Stale {
+            return if self.without_quote() {
+                Ok(())
+            } else {
+                Err("stale observed depth must carry no quote")
+            };
         }
         if self.reference == 0 {
             return Err("nonterminal market event has no reference");
         }
         match rules.mode {
+            Mode::Observed
+                if self.volume == 0
+                    && 0 < self.bid_next
+                    && self.bid_next < self.bid
+                    && self.bid < self.reference
+                    && self.reference < self.ask
+                    && self.ask < self.ask_next
+                    && [self.bid_next, self.bid, self.ask, self.ask_next]
+                        .iter()
+                        .all(|p| p % rules.tick == 0)
+                    && [
+                        self.top,
+                        self.second,
+                        self.bid_next_size,
+                        self.ask_next_size,
+                    ]
+                    .iter()
+                    .all(|q| *q > 0) =>
+            {
+                Ok(())
+            }
             Mode::Conservative
                 if self.bid == 0 && self.ask == 0 && self.top == 0 && self.second == 0 =>
             {

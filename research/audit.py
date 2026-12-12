@@ -7,7 +7,7 @@ from itertools import groupby
 
 from campaign import read_json
 from ingest import HOUR, digest
-from replay import BPS, INPUT_FIELDS, QTY, RATE, call_engine, decode_trace, require, summarize
+from replay import BPS, INPUT_FIELDS, OBSERVED_FIELDS, QTY, RATE, call_engine, decode_trace, require, summarize
 
 
 def ceiling(dividend, divisor):
@@ -24,6 +24,11 @@ def read_bounded_gzip(path, limit=64_000_000):
 def price_and_room(rule, market, side, level):
     direction = 1 if side == "buy" else -1
     tick, lot = rule["tick"], rule["lot"]
+    if rule["mode"] == "observed":
+        touch = "ask" if direction == 1 else "bid"
+        field = touch + "_next" if level else touch
+        size = market[field + "_size"]
+        return market[field], size * rule["participation"] // (BPS * lot) * lot
     if rule["mode"] == "depth":
         return (market["ask" if direction == 1 else "bid"] + direction * tick * 3 * level,
                 market["second" if level else "top"] // lot * lot)
@@ -39,7 +44,9 @@ def audit_trace(inputs, trace, rule):
             "venue_cash": 0, "position": 0, "venue_position": 0, "cq": 0, "cb": 0}
     active_order = None
     reader = csv.DictReader(io.StringIO(inputs.decode("ascii")))
-    require(reader.fieldnames == INPUT_FIELDS, "bad input fields")
+    observed = rule["mode"] == "observed"
+    interval = 1 if observed else HOUR
+    require(reader.fieldnames == (OBSERVED_FIELDS if observed else INPUT_FIELDS), "bad input fields")
     journal = iter(groupby(decode_trace(trace), key=lambda row: row[0]))
     current_quote = 0, RATE
     marks = fills = 0
@@ -60,8 +67,8 @@ def audit_trace(inputs, trace, rule):
         clock = int(clock)
         seq = market["sequence"]
         number, rows = next(journal, (None, ()))
-        require(number == clock and clock == (seq + 1) * HOUR, "trace chronology disagrees with inputs")
-        gap = previous is not None and clock - previous != HOUR
+        require(number == clock and clock == (seq + 1) * interval, "trace chronology disagrees with inputs")
+        gap = previous is not None and clock - previous != interval
         require(previous is None or clock > previous, "out-of-order inputs")
         previous = clock
         require(not terminal, "event after terminal delisting")
@@ -69,7 +76,8 @@ def audit_trace(inputs, trace, rule):
         trade_allowed = market["active"] == 1 and not gap
         if terminal:
             require(current_quote[0] > 0 and not any(market[key] for key in
-                    ("reference", "volume", "bid", "ask", "top", "second", "target")),
+                    ("reference", "volume", "target", *reader.fieldnames[5:9],
+                     *reader.fieldnames[11:])),
                     "terminal marker has no preceding reference or carries a quote")
             current_quote = 0, current_quote[1]
         elif market["active"] == 1:
@@ -127,7 +135,7 @@ def audit_trace(inputs, trace, rule):
             elif action == "fill":
                 require(active_order and oid == active_order["id"] and side == active_order["side"],
                         "fill has no matching reservation")
-                require(clock - active_order["submitted"] >= rule["latency"] * HOUR,
+                require(clock - active_order["submitted"] >= rule["latency"] * interval,
                         "unrealizable fill latency")
                 require(reason in ("top", "second"), "unknown liquidity tier")
                 level = int(reason == "second")
@@ -163,7 +171,7 @@ def audit_trace(inputs, trace, rule):
                         and price == active_order["limit"], "order terminal state lacks a reservation")
                 if action == "close":
                     require(quantity == active_order["left"] and
-                            clock - active_order["submitted"] >= rule["latency"] * HOUR,
+                            clock - active_order["submitted"] >= rule["latency"] * interval,
                             "closed before latency or incorrect remainder")
                     room = sum(price_and_room(rule, market, side, level)[1] for level in (0, 1))
                     require(cap == room, "close liquidity capacity differs")

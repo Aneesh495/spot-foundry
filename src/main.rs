@@ -3,7 +3,7 @@ mod ledger;
 mod market;
 
 use engine::Engine;
-use market::{MarketEvent, Rules, INPUT_HEADER};
+use market::{MarketEvent, Rules};
 use std::env;
 use std::io::{self, BufRead, BufReader, Read};
 
@@ -24,7 +24,7 @@ fn replay(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let mut source = BufReader::new(io::stdin().lock());
     let mut line = String::new();
     limited_line(&mut source, &mut line)?;
-    if line.trim_end() != INPUT_HEADER {
+    if line.trim_end() != rules.input_header() {
         return Err("unexpected input header; see docs/formats.md".into());
     }
     let mut engine = Engine::new(&rules, io::BufWriter::new(io::stdout().lock()))?;
@@ -34,9 +34,7 @@ fn replay(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         if rows > 1_000_000 {
             return Err("event count exceeds replay budget".into());
         }
-        let event: MarketEvent = line
-            .trim_end()
-            .parse()
+        let event = MarketEvent::parse(line.trim_end(), &rules)
             .map_err(|error| format!("row {rows}: {error}"))?;
         engine
             .on_event(event)
