@@ -2,16 +2,117 @@
   "schema": 1,
   "scope": "preview",
   "requirements": [
-    {"name":"Four-pair multiyear market data","status":"passed","implementation":"research/ingest.py","test":"make ingest","raw":"var/market/coverage.json","observed":"192 provider-checksummed archives and 140248 complete bars"},
-    {"name":"Fill, reserve and mark reconciliation","status":"passed","implementation":"research/audit.py","test":"make verify-ledger and make verify-holdout","raw":"var/demo/runs and var/holdout/runs","observed":"Eight synthetic and 520 historical traces independently repriced and replayed"},
-    {"name":"Observed historical depth and maker queue","status":"blocked","implementation":"src/market.rs","test":"make demo","raw":"var/demo/runs","observed":"Only synthetic depth is verified. Historical inputs are hourly aggregates"},
-    {"name":"Historical depegs, delistings, fee currencies and transfer timing","status":"unverified","implementation":"config/campaign.json","test":"make holdout","raw":"var/holdout/coverage.json","observed":"One venue and surviving pairs, quote fees and historical par valuation"},
-    {"name":"Chronological experiment and control execution","status":"passed","implementation":"research/campaign.py","test":"make train and make holdout","raw":"var/train/frozen.json and var/holdout/holdout.json","observed":"Four development folds, three seeds, 30 active comparisons, 15 placebo and 20 baselines"},
-    {"name":"Positive net and confidently positive excess","status":"failed","implementation":"research/inference.py","test":"make verify-holdout","raw":"var/holdout/holdout.json","observed":"Negative net and excess plus imperfect realized risk matching"},
-    {"name":"Dashboard and audit workflow","status":"passed","implementation":"web/app.js","test":"make browser","raw":"var/replay.png and var/replay-mobile.png","observed":"Desktop and mobile, keyboard, cancellation, reload, invalid import and real import checked"},
-    {"name":"Verifier semantic negative controls","status":"passed","implementation":"research/negative.py","test":"make acceptance","raw":"var/negative-results.json","observed":"Ten actual rejections including four resealed execution or financial mutations"},
-    {"name":"Stored trace reproduction","status":"passed","implementation":"config/demo-golden.json","test":"make acceptance","raw":"var/demo/manifest.json","observed":"Eight exact synthetic input and trace identities"},
-    {"name":"Production scope and development history thresholds","status":"unverified","implementation":"README.md","test":"Private source inventory","raw":"Git source and history","observed":"Preview is below the brief thresholds"},
-    {"name":"Stable release","status":"blocked","implementation":".github/workflows/release.yml","test":"Preview publishing workflow","raw":"GitHub release","observed":"Market realism and profitability gates remain open"}
+    {
+      "name": "Four-pair multiyear market data",
+      "status": "passed",
+      "implementation": "research/ingest.py",
+      "test": "make ingest",
+      "raw": "var/market/coverage.json",
+      "observed": "192 provider-checksummed archives and 140248 complete bars"
+    },
+    {
+      "name": "Fill, reserve and mark reconciliation",
+      "status": "passed",
+      "implementation": "research/audit.py",
+      "test": "make verify-ledger and make verify-holdout",
+      "raw": "var/demo/runs and var/holdout/runs",
+      "observed": "Eight synthetic and 520 historical traces independently repriced and replayed"
+    },
+    {
+      "name": "Broad historical depth and maker queue",
+      "status": "blocked",
+      "implementation": "src/market.rs",
+      "test": "make demo",
+      "raw": "var/observed/observed.json",
+      "observed": "A scoped observed-depth taker pilot passed. Broad history and maker queues are open."
+    },
+    {
+      "name": "Historical USD depegs, fee currencies and transfer timing",
+      "status": "unverified",
+      "implementation": "config/campaign.json",
+      "test": "make holdout",
+      "raw": "var/holdout/coverage.json",
+      "observed": "One venue and surviving pairs, quote fees and historical par valuation"
+    },
+    {
+      "name": "Chronological experiment and control execution",
+      "status": "passed",
+      "implementation": "research/campaign.py",
+      "test": "make train and make holdout",
+      "raw": "var/train/frozen.json and var/holdout/holdout.json",
+      "observed": "Four development folds, three seeds, 30 active comparisons, 15 placebo and 20 baselines"
+    },
+    {
+      "name": "Positive net and confidently positive excess",
+      "status": "failed",
+      "implementation": "research/inference.py",
+      "test": "make verify-holdout",
+      "raw": "var/holdout/holdout.json",
+      "observed": "Negative net and excess plus imperfect realized risk matching"
+    },
+    {
+      "name": "Dashboard and audit workflow",
+      "status": "passed",
+      "implementation": "web/app.js",
+      "test": "make browser",
+      "raw": "var/replay.png and var/replay-mobile.png",
+      "observed": "Desktop and mobile, keyboard, cancellation, reload, invalid import and real import checked"
+    },
+    {
+      "name": "Verifier semantic negative controls",
+      "status": "passed",
+      "implementation": "research/negative.py",
+      "test": "make acceptance",
+      "raw": "var/negative-results.json",
+      "observed": "Ten actual rejections including four resealed execution or financial mutations"
+    },
+    {
+      "name": "Stored trace reproduction",
+      "status": "passed",
+      "implementation": "config/demo-golden.json",
+      "test": "make acceptance",
+      "raw": "var/demo/manifest.json",
+      "observed": "Eight exact synthetic input and trace identities"
+    },
+    {
+      "name": "Production scope and development history thresholds",
+      "status": "unverified",
+      "implementation": "README.md",
+      "test": "Private source inventory",
+      "raw": "Git source and history",
+      "observed": "Preview is below the brief thresholds"
+    },
+    {
+      "name": "Stable release",
+      "status": "blocked",
+      "implementation": ".github/workflows/release.yml",
+      "test": "Preview publishing workflow",
+      "raw": "GitHub release",
+      "observed": "Market realism and profitability gates remain open"
+    },
+    {
+      "name": "Raw trade reconciliation",
+      "status": "passed",
+      "implementation": "research/trade_audit.py",
+      "test": "make verify-trade-audit",
+      "raw": "var/trade-audit.json",
+      "observed": "184 hourly bars matched 7799464 raw trade prints across two archive revisions"
+    },
+    {
+      "name": "Historical terminal venue removal",
+      "status": "passed",
+      "implementation": "research/delisting.py",
+      "test": "make verify-delisting",
+      "raw": "var/delisting/result.json",
+      "observed": "ALPACA/USDT cutoff canceled eligible in-flight orders and marks residual holdings at zero venue value"
+    },
+    {
+      "name": "Local historical run review",
+      "status": "passed",
+      "implementation": "research/review.py and web/app.js",
+      "test": "make export-review and make browser with REVIEW_FILE",
+      "raw": "var/holdout-review.json",
+      "observed": "40 source traces verified for a five-profile portfolio comparison and sleeve ledger"
+    }
   ]
 }

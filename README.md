@@ -37,14 +37,21 @@ make verify-holdout
 
 Open `var/holdout/holdout.json` through **Research → Import holdout report**.
 `make stress` repeats the four perturbations against the saved freeze.
+Run `make export-review` to produce a selected historical comparison with
+full-year equity, a seven-day sleeve audit, and source hashes. Import
+`var/holdout-review.json` on the same tab.
 `make bench` times eight synthetic run variants per repetition. Use a fresh
 output directory to preserve an existing run.
 
 ## Preview status
 
 The primary profitability gate failed. Historical execution uses a closed
-trade-price proxy with costs and latency. Historical queue position, maker
-fills, depegs, transfer delays and delisting effects remain open.
+trade-price proxy with costs and latency. A separate historical depth pilot
+replays native Binance update IDs and displayed liquidity. A real ALPACA
+delisting has a verified terminal valuation. Multiyear depth, historical
+maker queues, USD depegs and multi-venue transfers remain open.
+
+[Historical diagnostics and reproduction](docs/follow-up.md)
 
 - [Research protocol](docs/research-plan.md) and [holdout findings](docs/findings.md)
 - [Architecture](docs/architecture.md), [formats](docs/formats.md) and [decisions](docs/decisions.md)

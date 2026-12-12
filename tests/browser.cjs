@@ -9,7 +9,7 @@ async function waitFor(page, selector, expected) {
 }
 
 async function run() {
-  const [input, output, report] = process.argv.slice(2);
+  const [input, output, report, review] = process.argv.slice(2);
   if (!input || !output) throw new Error("expected dashboard and screenshot paths");
   const browser = await chromium.launch({
     channel: "chrome", headless: true, args: ["--disable-dev-shm-usage"],
@@ -65,6 +65,21 @@ async function run() {
       await page.locator("#historical-profile").selectOption("outage");
       assert.equal(await page.locator("#history tbody tr").count(), source.comparisons.filter(row => row.profile === "outage").length);
     }
+    if (review) {
+      await page.locator("#import-review").setInputFiles({name:"wrong.json",mimeType:"application/json",buffer:Buffer.from("{}")});
+      await waitFor(page,"#review-state","does not match");
+      await page.locator("#import-review").setInputFiles(review);
+      await waitFor(page,"#review-state","Loaded");
+      await page.locator("#review-equity").waitFor({state:"visible"});
+      await page.getByLabel("Review cost profile").selectOption("outage");
+      await page.getByLabel("Review ledger").selectOption("1");
+      await page.getByLabel("Review event").selectOption("mark");
+      assert((await page.locator("#review-table tbody td:nth-child(2)").allTextContents())
+        .every(value => value === "mark"));
+      await page.getByText("Archive and trace hashes",{exact:true}).click();
+      await waitFor(page,"#review-hashes","Sleeve trace");
+      await page.locator(".review-panel").screenshot({path:output.replace(/\.png$/,"-review.png")});
+    }
     await page.setViewportSize({width:390,height:844});
     await page.getByRole("link",{name:"Overview",exact:true}).click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -72,7 +87,7 @@ async function run() {
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);
     console.log(JSON.stringify({browser:browser.version(),desktop:[1440,1050],mobile:[390,844],
-      historyImport:!!report,checks:["render","scenario jump","keyboard scrub","play","cancel",
+      historyImport:!!report,runReviewImport:!!review,checks:["render","scenario jump","keyboard scrub","play","cancel",
         "cost mode","audit filter and paging","reload","invalid report","responsive bounds","offline"]}));
   } finally { await browser.close(); }
 }
