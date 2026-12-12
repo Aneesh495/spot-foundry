@@ -1,0 +1,86 @@
+name: Publish verified preview
+on:
+  push:
+    tags:
+      - 'v0.1.0-preview.*'
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.88.0
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-15
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt
+      - run: make acceptance
+      - if: runner.os == 'Linux'
+        name: Exercise the offline UI in Chrome
+        run: |
+          npm install --prefix var/browser-tools --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          export NODE_PATH="$PWD/var/browser-tools/node_modules"
+          make browser > var/browser-check.log
+          cat var/browser-check.log
+      - name: Package and replay the archive entry point
+        env:
+          SPOT_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -eu
+          set -- --include var/negative-results.json
+          if [ "$RUNNER_OS" = Linux ]; then
+            set -- "$@" --include var/browser-check.log --include var/replay.png --include var/replay-mobile.png
+          fi
+          python3 research/package.py "$GITHUB_REF_NAME" var/demo var/release "$@"
+          mkdir var/restore
+          tar -xzf "var/release/spot-foundry-$SPOT_PLATFORM.tar.gz" -C var/restore
+          "var/restore/spot-foundry-$SPOT_PLATFORM/run-demo.sh" > var/packaged-trace.csv
+          gzip -dc var/demo/runs/depth-normal-strategy/trace.csv.gz | cmp - var/packaged-trace.csv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-${{ matrix.platform }}
+          path: var/release/*
+          if-no-files-found: error
+          retention-days: 5
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: var/publish
+          merge-multiple: true
+          pattern: release-*
+      - name: Stage, verify, and publish the GitHub prerelease
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cp docs/release-notes.md var/publish/release-notes.md
+          printf '\nSource commit: `%s`\n\n[Hosted verification](https://github.com/%s/actions/runs/%s)\n' \
+            "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> var/publish/release-notes.md
+          cd var/publish
+          sha256sum spot-foundry* release-notes.md > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+            --title "Spot Foundry $GITHUB_REF_NAME" --notes-file release-notes.md
+          gh release upload "$GITHUB_REF_NAME" spot-foundry* release-notes.md SHA256SUMS
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq '.assets[] | [.digest,.name] | @tsv' > hosted.tsv
+          sha256sum spot-foundry* release-notes.md SHA256SUMS | awk '{print "sha256:" $1 "\t" $2}' | sort > expected.tsv
+          sort hosted.tsv | diff - expected.tsv
+          gh release edit "$GITHUB_REF_NAME" --draft=false
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease,url --jq 'select(.isDraft == false and .isPrerelease == true).url' | tee "$RUNNER_TEMP/published.txt"
+          test -s "$RUNNER_TEMP/published.txt"
