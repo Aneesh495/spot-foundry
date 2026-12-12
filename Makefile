@@ -76,3 +76,30 @@ docs:
 
 release: verify
 	$(PYTHON) research/package.py "$(TAG)" "$(DEMO)" "$(PACKAGE)"
+
+TRADES ?= var/trades
+TRADE_AUDIT ?= var/trade-audit.json
+DELISTING_ARCHIVES ?= var/delisting-archives
+DELISTING ?= var/delisting
+OBSERVED ?= var/observed
+BOOK ?= var/book/BTCUSDT-2026-11-01T00.parquet
+
+.PHONY: trade-audit verify-trade-audit replay-delisting verify-delisting replay-observed verify-observed
+
+trade-audit:
+	$(PYTHON) research/trade_audit.py --market "$(MARKET)" --cache "$(TRADES)" --output "$(TRADE_AUDIT)"
+
+verify-trade-audit:
+	$(PYTHON) research/trade_audit.py --verify --market "$(MARKET)" --cache "$(TRADES)" --output "$(TRADE_AUDIT)"
+
+replay-delisting: build
+	$(PYTHON) research/delisting.py --cache "$(DELISTING_ARCHIVES)" --output "$(DELISTING)"
+
+verify-delisting: build
+	$(PYTHON) research/delisting.py --verify --cache "$(DELISTING_ARCHIVES)" --output "$(DELISTING)"
+
+replay-observed: build
+	$(PYTHON) research/observed.py --parquet "$(BOOK)" --output "$(OBSERVED)"
+
+verify-observed: build
+	$(PYTHON) research/observed.py --verify --parquet "$(BOOK)" --output "$(OBSERVED)"
