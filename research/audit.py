@@ -67,6 +67,9 @@ def audit_trace(inputs, trace, rule):
         if market["active"]:
             current_quote = market["reference"], market["quote_rate"]
         reference, fx = current_quote
+        prior_equity = (book["cash"] + book["cq"] +
+                        (book["position"] + book["cb"]) * reference // QTY) * fx // RATE
+        peak = max(peak, prior_equity)
         count = defaultdict(int)
         fill_levels = []
         for row in rows:
