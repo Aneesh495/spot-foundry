@@ -24,6 +24,8 @@ const slider = byId("timeline");
 let replay = null;
 let auditPage = 0;
 let report = null;
+let historicalReview = null;
+let reviewPage = 0;
 
 function el(tag,text,cls) {
   const node = document.createElement(tag);
@@ -84,7 +86,10 @@ function renderLegend() {
 
 function chart() {
   if (byId("overview").hidden) return;
-  const canvas = byId("equity");
+  drawEquity(byId("equity"),series(),Number(slider.value),dataset.schedule);
+}
+
+function drawEquity(canvas, groups, cursor, schedule = []) {
   const size = canvas.getBoundingClientRect();
   if (size.width < 40 || size.height < 40) return;
   const device = window.devicePixelRatio || 1;
@@ -93,8 +98,6 @@ function chart() {
   const ctx = canvas.getContext("2d");
   ctx.scale(device,device);
   const left = 58, top = 12, right = size.width - 13, bottom = size.height - 26;
-  const current = Number(slider.value);
-  const groups = series();
   const points = groups[0][2];
   const from = points[0][0], to = points.at(-1)[0];
   const values = groups.flatMap(item => item[2].map(row => row[1] / 1e6));
@@ -106,7 +109,7 @@ function chart() {
   const y = value => bottom - (value / 1e6 - base) * (bottom-top) / (ceiling-base);
   ctx.font = "10px monospace";
   ctx.textBaseline = "middle";
-  for (const item of dataset.schedule) {
+  for (const item of schedule) {
     ctx.fillStyle = item.title === "Liquidity drought" ? "#e9ac7713" : "#91a4bb0a";
     const start = Math.max(left,x(item.start));
     ctx.fillRect(start,top,Math.max(0,x(item.end) - start),bottom-top);
@@ -145,7 +148,7 @@ function chart() {
     curve.forEach(([timestamp,value],i) => i ? ctx.lineTo(x(timestamp),y(value)) : ctx.moveTo(x(timestamp),y(value)));
     ctx.stroke();
   }
-  const [timestamp,value] = points[current];
+  const [timestamp,value] = points[cursor];
   ctx.setLineDash([3,4]);
   ctx.lineWidth = 1;
   ctx.strokeStyle = "#9bad9b";
@@ -267,6 +270,79 @@ function renderHistory() {
   ]),"No matching comparisons.");
 }
 
+const sha256 = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+
+function reviewValid(data) {
+  if (!data || data.schema !== 1 || data.kind !== "holdout-review" ||
+      typeof data.name !== "string" || !/^[a-z0-9-]{1,32}$/.test(data.name) ||
+      !["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT"].includes(data.pair) ||
+      !Number.isSafeInteger(data.audit_start) || !Number.isSafeInteger(data.audit_end) ||
+      data.audit_end-data.audit_start !== 604800 || !data.profiles || !data.source) return false;
+  const keys = Object.keys(data.profiles);
+  const basics = ["report_sha256","coverage_sha256","market_file_sha256","frozen_sha256"];
+  const runValid = run => run && Array.isArray(run.daily) && run.daily.length === 365
+    && Array.isArray(run.audit) && run.audit.length <= 2048
+    && run.daily.every((point,i,all) => Array.isArray(point) && point.length === 2 &&
+      point.every(Number.isSafeInteger) && point[1] > 0 && (!i || point[0]-all[i-1][0] === 86400))
+    && run.audit.every(row => Array.isArray(row) && row.length === 13 && row[0] > data.audit_start &&
+      row[0] <= data.audit_end && ["submit","fill","close","cancel","halt","mark"].includes(row[1]) &&
+      [row[0],row[2],...row.slice(4,12)].every(Number.isSafeInteger) &&
+      ["","buy","sell"].includes(row[3]) && typeof row[12] === "string" && row[12].length < 32)
+    && Array.isArray(run.identity) && run.identity.length === 4
+    && run.identity.every(item => Array.isArray(item) && item.length === 3 &&
+      /^[A-Z]{6,8}$/.test(item[0]) && item.slice(1).every(sha256));
+  return keys.length === 5 && ["normal","fees","wide","thin","outage"].every(profile =>
+    Array.isArray(data.profiles[profile]) && data.profiles[profile].length === 2 &&
+    data.profiles[profile].every(runValid)) && basics.every(field => sha256(data.source[field]))
+    && typeof data.source.source_commit === "string" && /^[a-f0-9]{40}$/.test(data.source.source_commit);
+}
+
+function reviewChart() {
+  if (!historicalReview || byId("research").hidden) return;
+  const [strategy, passive] = historicalReview.profiles[byId("review-profile").value];
+  drawEquity(byId("review-equity"),[
+    ["Strategy",colors.strategy,strategy.daily,[]],
+    ["Passive comparator",colors.matched,passive.daily,[]]
+  ],strategy.daily.length-1);
+}
+
+function renderReview() {
+  if (!historicalReview) return;
+  const data = historicalReview;
+  byId("review-name").textContent = data.name + " · " + data.pair;
+  const start = position(data.audit_start);
+  const last = position(data.audit_end-1);
+  byId("review-window").textContent = "USDT valued at par · Ledger window " + start + "–" + last + ", UTC";
+  const slot = Number(byId("review-variant").value);
+  const selected = data.profiles[byId("review-profile").value][slot];
+  const filter = byId("review-filter").value;
+  const rows = selected.audit.filter(row => filter === "all" || filter === row[1]).reverse();
+  const perPage = 20;
+  const pages = Math.max(1,Math.ceil(rows.length / perPage));
+  reviewPage = Math.max(0,Math.min(reviewPage,pages-1));
+  byId("review-previous").disabled = !reviewPage;
+  byId("review-next").disabled = reviewPage+1 === pages;
+  byId("review-page-status").textContent = (reviewPage+1) + " / " + pages + " · " + number(rows.length) + " events";
+  table("review-table",rows.slice(reviewPage*perPage,(reviewPage+1)*perPage).map(row => [
+    clock(row[0]),row[1],row[2] ? "#" + row[2] : "·",row[3] || "·",
+    number(row[4]/1e8,8),number(row[5]/1e6,6),number(row[6]/1e6,6),number(row[7]/1e6,2),
+    number(row[8]/1e6,2),number(row[9]/1e8,8),number(row[10]/1e8,8),
+    number(row[11]/1e6,2),row[12].replaceAll("_"," ")
+  ]),"No events match this interval and filter.");
+  const marketTrace = selected.identity.find(item => item[0] === data.pair);
+  termList("review-hashes",[
+    ["Source","Binance Vision · CC BY-NC-SA 4.0"],
+    ["Campaign source",data.source.source_commit],
+    ["Coverage",data.source.coverage_sha256],
+    ["Normalized pair",data.source.market_file_sha256],
+    ["Frozen model",data.source.frozen_sha256],
+    ["Holdout report",data.source.report_sha256],
+    ["Sleeve input",marketTrace?.[1] || "Unavailable"],
+    ["Sleeve trace",marketTrace?.[2] || "Unavailable"]
+  ]);
+  reviewChart();
+}
+
 function route() {
   const routeId = location.hash.slice(1);
   const id = Object.hasOwn(phase,routeId) ? routeId : "overview";
@@ -283,6 +359,7 @@ function route() {
   if (id !== "overview") playbackStop();
   if (id === "overview") renderReplay();
   if (id === "execution") renderAudit();
+  if (id === "research") renderReview();
 }
 
 byId("seed").textContent = dataset.seed;
@@ -337,6 +414,33 @@ byId("import-report").addEventListener("change",async event => {
   }
 });
 byId("historical-profile").addEventListener("change",renderHistory);
+for (const id of ["review-profile","review-variant","review-filter"]) byId(id).addEventListener("change",() => {
+  reviewPage = 0;
+  renderReview();
+});
+byId("review-previous").addEventListener("click",() => { reviewPage--;renderReview(); });
+byId("review-next").addEventListener("click",() => { reviewPage++;renderReview(); });
+byId("import-review").addEventListener("change",async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 4_000_000) throw new Error("Run review is too large.");
+    const incoming = JSON.parse(await file.text());
+    if (!reviewValid(incoming)) throw new Error("File does not match the run review schema.");
+    historicalReview = incoming;
+    byId("review-profile").replaceChildren(...["normal","fees","wide","thin","outage"]
+      .map(profile => el("option",profile)));
+    byId("review-state").textContent = "Loaded " + file.name;
+    byId("review-result").hidden = false;
+    reviewPage = 0;
+    renderReview();
+  } catch(error) {
+    byId("review-state").textContent = error instanceof SyntaxError ? "Run review contains invalid JSON." : error.message;
+  } finally {
+    event.target.value = "";
+  }
+});
+new ResizeObserver(reviewChart).observe(byId("review-equity"));
 window.addEventListener("hashchange",route);
 new ResizeObserver(chart).observe(byId("equity"));
 route();

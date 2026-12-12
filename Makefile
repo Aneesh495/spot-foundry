@@ -103,3 +103,13 @@ replay-observed: build
 
 verify-observed: build
 	$(PYTHON) research/observed.py --verify --parquet "$(BOOK)" --output "$(OBSERVED)"
+
+REVIEW ?= var/holdout-review.json
+COMPARISON ?= continuation-137
+PAIR ?= BTCUSDT
+AUDIT_END ?= 2025-05-08
+
+.PHONY: export-review
+
+export-review: build
+	$(PYTHON) research/review.py --holdout "$(HOLDOUT)" --market "$(MARKET)" --output "$(REVIEW)" --comparison "$(COMPARISON)" --pair "$(PAIR)" --audit-end "$(AUDIT_END)"
