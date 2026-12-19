@@ -1,5 +1,6 @@
 """Replay an actual venue removal with an explicit conservative terminal valuation."""
 import argparse
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -76,4 +77,16 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
-    exercise(args.output, args.cache, args.binary, args.verify)
+    try:
+        exercise(args.output, args.cache, args.binary, args.verify)
+    except FileExistsError as error:
+        # Output directories are created exclusively so earlier evidence is kept.
+        print(f"delisting replay: output path already exists: {error.filename}; "
+              "choose a new --output to preserve the existing run", file=sys.stderr)
+        sys.exit(1)
+    except FileNotFoundError as error:
+        print(f"delisting replay: required file not found: {error.filename}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as error:
+        print(f"delisting replay: {error}", file=sys.stderr)
+        sys.exit(1)

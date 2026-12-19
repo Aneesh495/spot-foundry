@@ -1,5 +1,6 @@
 """Export exact, bounded historical comparisons for local browser inspection."""
 import argparse
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -89,5 +90,17 @@ if __name__ == "__main__":
     parser.add_argument("--audit-end", type=date.fromisoformat, default=date(2025, 5, 8))
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     args = parser.parse_args()
-    make_review(args.holdout, args.market, args.comparison, args.pair, args.audit_end,
-                args.output, args.binary)
+    try:
+        make_review(args.holdout, args.market, args.comparison, args.pair, args.audit_end,
+                    args.output, args.binary)
+    except FileExistsError as error:
+        # Output directories are created exclusively so earlier evidence is kept.
+        print(f"review: output path already exists: {error.filename}; "
+              "choose a new --output to preserve the existing run", file=sys.stderr)
+        sys.exit(1)
+    except FileNotFoundError as error:
+        print(f"review: required file not found: {error.filename}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as error:
+        print(f"review: {error}", file=sys.stderr)
+        sys.exit(1)
