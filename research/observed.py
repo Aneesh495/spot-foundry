@@ -1,5 +1,6 @@
 """Private-research replay of one historical Binance depth hour."""
 import argparse
+import sys
 from collections import Counter
 import csv
 from dataclasses import dataclass
@@ -218,4 +219,8 @@ if __name__ == "__main__":
     parser.add_argument("--hour", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
-    run(args.parquet, args.output, args.binary, args.duckdb, args.verify, args.hour)
+    try:
+        run(args.parquet, args.output, args.binary, args.duckdb, args.verify, args.hour)
+    except (OSError, ValueError) as error:
+        print(f"observed replay failed: {error}", file=sys.stderr)
+        sys.exit(1)
