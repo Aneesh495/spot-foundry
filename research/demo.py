@@ -1,5 +1,6 @@
 """Produce the deterministic drought demonstration and its offline browser UI."""
 import argparse
+import sys
 from pathlib import Path
 import tempfile
 import time
@@ -108,8 +109,17 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     parser.add_argument("--bench", type=int)
     args = parser.parse_args()
-    if args.bench:
-        (ROOT / "var").mkdir(exist_ok=True)
-        bench(args.binary, args.bench)
-    else:
-        generate(args.output, args.binary)
+    try:
+        if args.bench:
+            (ROOT / "var").mkdir(exist_ok=True)
+            bench(args.binary, args.bench)
+        else:
+            generate(args.output, args.binary)
+    except FileExistsError as error:
+        # Existing output is kept on purpose; say how to continue instead of a traceback.
+        print(f"demo: output path already exists: {error.filename}; "
+              "choose a new --output directory to preserve the existing run", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as error:
+        print(f"demo: {error}", file=sys.stderr)
+        sys.exit(1)

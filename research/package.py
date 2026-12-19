@@ -1,5 +1,6 @@
 """Package the native replay binary and verified, redistributable demo evidence."""
 import argparse
+import sys
 import gzip
 import io
 import platform
@@ -76,4 +77,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--include", type=Path, action="append", default=[])
     args = parser.parse_args()
-    publish_assets(args.tag, args.demo, args.output, args.include)
+    try:
+        publish_assets(args.tag, args.demo, args.output, args.include)
+    except (OSError, ValueError) as error:
+        print(f"packaging failed: {error}", file=sys.stderr)
+        sys.exit(1)

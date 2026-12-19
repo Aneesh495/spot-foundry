@@ -120,5 +120,11 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     parser.add_argument("--output", type=Path, default=ROOT / "var/negative-results.json")
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    controls(args.bundle, args.binary, args.output)
+    try:
+        if not args.bundle.is_dir():
+            raise NotADirectoryError(f"bundle directory not found: {args.bundle}")
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        controls(args.bundle, args.binary, args.output)
+    except (OSError, ValueError) as error:
+        print(f"negative controls failed: {error}", file=sys.stderr)
+        sys.exit(1)
