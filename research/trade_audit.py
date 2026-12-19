@@ -1,5 +1,6 @@
 """Cross-check the hourly archive against independent raw-trade aggregates."""
 import argparse
+import sys
 import calendar
 from dataclasses import dataclass
 from datetime import date
@@ -169,4 +170,16 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "var/trade-audit.json")
     parser.add_argument("--verify", action="store_true", help="use only local hashed inputs and compare the report")
     args = parser.parse_args()
-    run(args.market, args.cache, args.output, args.verify)
+    try:
+        run(args.market, args.cache, args.output, args.verify)
+    except FileExistsError as error:
+        # Output directories are created exclusively so earlier evidence is kept.
+        print(f"trade audit: output path already exists: {error.filename}; "
+              "choose a new --output to preserve the existing run", file=sys.stderr)
+        sys.exit(1)
+    except FileNotFoundError as error:
+        print(f"trade audit: required file not found: {error.filename}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as error:
+        print(f"trade audit: {error}", file=sys.stderr)
+        sys.exit(1)

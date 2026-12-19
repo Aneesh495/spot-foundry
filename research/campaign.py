@@ -1,5 +1,6 @@
 """Train, freeze and evaluate the prespecified historical spot campaign."""
 import argparse
+import sys
 from collections import defaultdict
 import json
 import math
@@ -208,18 +209,30 @@ def main():
     parser.add_argument("--frozen", type=Path, default=ROOT / "var/train/frozen.json")
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY)
     args = parser.parse_args()
-    output = args.output or ROOT / "var" / args.stage
-    if args.stage == "train":
-        training(output, args.market, args.binary)
-    elif args.stage == "replay-market":
-        plan = read_plan()
-        start, end = through("2024-01-01"), through("2024-02-01")
-        bars, provenance = load_market(args.market, plan, stop=end)
-        windows = {pair: prepare(rows) for pair, rows in bars.items()}
-        simulate(output, plan, bars, windows, start, end, "normal", "trend", None, {}, args.binary)
-        write_json(output / "coverage.json", provenance)
-    else:
-        evaluate(output, args.market, args.frozen, args.binary, args.stage == "stress")
+    try:
+        output = args.output or ROOT / "var" / args.stage
+        if args.stage == "train":
+            training(output, args.market, args.binary)
+        elif args.stage == "replay-market":
+            plan = read_plan()
+            start, end = through("2024-01-01"), through("2024-02-01")
+            bars, provenance = load_market(args.market, plan, stop=end)
+            windows = {pair: prepare(rows) for pair, rows in bars.items()}
+            simulate(output, plan, bars, windows, start, end, "normal", "trend", None, {}, args.binary)
+            write_json(output / "coverage.json", provenance)
+        else:
+            evaluate(output, args.market, args.frozen, args.binary, args.stage == "stress")
+    except FileExistsError as error:
+        # Output directories are created exclusively so earlier evidence is kept.
+        print(f"campaign: output path already exists: {error.filename}; "
+              "choose a new --output to preserve the existing run", file=sys.stderr)
+        sys.exit(1)
+    except FileNotFoundError as error:
+        print(f"campaign: required file not found: {error.filename}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as error:
+        print(f"campaign: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
