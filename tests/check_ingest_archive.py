@@ -13,7 +13,7 @@ from ingest import HOUR, load_archive
 
 
 class ArchiveValidation(unittest.TestCase):
-    def archive(self, directory, trades, truncated):
+    def archive(self, directory, trades, truncated, prices="1,1,1,1", volume="0"):
         month = date(2024, 1, 1)
         start = calendar.timegm(month.timetuple()) * 1000
         end = start + HOUR * 1000 - (2 if truncated else 1)
@@ -21,7 +21,7 @@ class ArchiveValidation(unittest.TestCase):
         path = directory / (filename + ".zip")
         with ZipFile(path, "w") as z:
             z.writestr(filename + ".csv",
-                       f"{start},1,1,1,1,0,{end},0,{trades},0,0,0\n")
+                       f"{start},{prices},{volume},{end},0,{trades},0,0,0\n")
         pin = hashlib.sha256(path.read_bytes()).hexdigest()
         return load_archive(directory, "BTCUSDT", month, pinned=pin, offline=True)
 
@@ -37,3 +37,9 @@ class ArchiveValidation(unittest.TestCase):
             self.assertEqual(rows, [])
             self.assertEqual(receipt["truncated_source_intervals"][0]["trades"], 1)
             self.assertEqual(len(receipt["missing_close_utc_seconds"]), 744)
+
+    def test_truncated_interval_still_validates_price_and_volume_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for prices, volume in (("1,1,2,1", "0"), ("nan,1,1,1", "0"), ("1,1,1,1", "-1")):
+                with self.subTest(prices=prices, volume=volume), self.assertRaises(ValueError):
+                    self.archive(Path(tmp), 1, True, prices, volume)

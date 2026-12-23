@@ -145,13 +145,13 @@ def load_archive(cache, pair, month, pinned=None, offline=False):
                 trades = int(line[8])
                 if trades < 0:
                     raise ValueError(f"{name}: invalid trade activity")
-                if raw_close != raw_open + HOUR * unit - 1:
-                    truncated.append({"clock": clock, "raw_close": raw_close, "trades": trades})
-                    continue
                 o, h, low, c = (scaled(field, 1_000_000, False) for field in line[1:5])
                 volume = scaled(line[5], 100_000_000)
                 if not (0 < low <= min(o, c) <= max(o, c) <= h and trades >= 0):
                     raise ValueError(f"{name}: invalid OHLC or activity")
+                if raw_close != raw_open + HOUR * unit - 1:
+                    truncated.append({"clock": clock, "raw_close": raw_close, "trades": trades})
+                    continue
                 rows.append((clock, sequence, o, h, low, c, volume, trades))
     seen = {row[0] for row in rows}
     uncovered = [clock for clock in range(start + HOUR, end + 1, HOUR) if clock not in seen]
