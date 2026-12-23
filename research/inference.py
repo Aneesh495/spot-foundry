@@ -6,8 +6,17 @@ from statistics import fmean, stdev
 
 
 def portfolio_returns(assets, initial):
-    series = [{(clock - 1) // 86400: equity for clock, equity, _, _ in item["daily"]}
-              for item in assets]
+    if not math.isfinite(initial) or initial <= 0:
+        raise ValueError("initial equity must be finite and positive")
+    series = []
+    for item in assets:
+        daily = {}
+        for clock, equity, _, _ in item["daily"]:
+            day = (clock - 1) // 86400
+            if day in daily:
+                raise ValueError("duplicate portfolio equity day")
+            daily[day] = equity
+        series.append(daily)
     days = sorted(set().union(*(asset.keys() for asset in series)))
     if not days or any(set(days) != asset.keys() for asset in series):
         raise ValueError("portfolio series do not share a complete group index")
