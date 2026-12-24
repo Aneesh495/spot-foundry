@@ -89,6 +89,7 @@ def aggregate(path, day):
             while line := payload.readline(161):
                 fields = line.rstrip(b"\r\n").split(b",")
                 require(len(line) <= 160 and len(fields) == 7, "malformed trade row")
+                require(fields[0].isdigit() and fields[4].isdigit(), "invalid trade ID or timestamp")
                 tid, timestamp = int(fields[0]), int(fields[4])
                 quote_clock = timestamp // unit
                 require(start <= quote_clock < start + 24 * HOUR, "trade outside UTC day")
