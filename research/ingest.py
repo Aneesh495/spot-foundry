@@ -9,7 +9,7 @@ import json
 import os
 import ssl
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import tempfile
 import time
@@ -91,11 +91,19 @@ def months(first, last):
 
 
 def scaled(value, scale, exact=True):
-    number = Decimal(value) * scale
+    if type(scale) is not int or scale <= 0:
+        raise ValueError("scale must be a positive integer")
+    try:
+        number = Decimal(value)
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError("invalid nonnegative decimal") from exc
     if not number.is_finite() or number < 0:
         raise ValueError("invalid nonnegative decimal")
-    integer = int(number)
-    if exact and number != integer:
+    # Avoid ambient Decimal precision changing archive values before the
+    # integer conversion. All operations after parsing are exact integers.
+    numerator, denominator = number.as_integer_ratio()
+    integer, remainder = divmod(numerator * scale, denominator)
+    if exact and remainder:
         raise ValueError("unexpected precision")
     return integer
 
