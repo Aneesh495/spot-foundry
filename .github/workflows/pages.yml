@@ -24,6 +24,8 @@ jobs:
       - name: Build and verify public demo
         run: |
           make acceptance
+          npm install --prefix var/browser-tools --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          export NODE_PATH="$PWD/var/browser-tools/node_modules"
           make browser
           mkdir _site
           cp var/demo/spot-foundry.html _site/index.html
